@@ -69,11 +69,16 @@ jq -c --arg src "$src_root" '
 
   # Project tag, from the real cwd -- never from the transcript directory name,
   # whose /->- flattening is lossy and ambiguous. Worktrees and subdirectories
-  # roll UP into the parent project rather than fragmenting.
+  # roll UP into the parent project rather than fragmenting. T3 Code keeps its
+  # worktrees outside the repo, at ~/.t3/worktrees/<repo>/<branch>-<hash>, so
+  # those are mapped back to <repo>.
   #
   # Settle this rule before the first write and leave it alone: InfluxDB will not
   # retro-update tags, so changing it orphans all existing history.
-  | ($cwd | sub("/\\.claude/worktrees/[^/]+"; "")) as $p
+  | ($cwd
+      | sub("/\\.claude/worktrees/[^/]+"; "")
+      | sub("^.*/\\.t3/worktrees/(?<repo>[^/]+)(/[^/]+)?"; "\($src)/\(.repo)")
+    ) as $p
   | (
       if $p == $src then ($p | split("/") | last)
       elif $p | startswith($src + "/") then ($p[($src | length) + 1:] | split("/")[0])
